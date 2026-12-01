@@ -88,6 +88,202 @@ The first version will wait for LangGraph to finish and then return the answer i
 ### Stage 4 — Add the made-up shop data(done)
 Create the database tables and sample customers, products, orders, deliveries, and support requests.
 
+## Stage 5: RAG Implementation — Completed
+
+### 1. RAG document preparation — Completed
+
+Created and tested the document-loading and chunking pipeline.
+
+**Knowledge base documents:**
+- `payment_policy.md`
+- `return_policy.md`
+- `shipping_policy.md`
+- `store_faq.md`
+- `warranty_policy.md`
+
+**RAG files created:**
+- `backend/rag/__init__.py`
+- `backend/rag/document_loader.py`
+- `backend/rag/chunker.py`
+- `backend/rag/embeddings.py`
+- `backend/rag/vector_store.py`
+
+**Document loader:**
+- Reads Markdown documents from `backend/knowledge_base`.
+- Extracts document content and source filename.
+- Tested successfully: 5 documents loaded.
+
+**Chunker:**
+- Chunk size: 400 characters.
+- Overlap: 50 characters.
+- Stores content, source filename, and chunk index.
+- Tested successfully: 11 chunks generated.
+
+### 2. PostgreSQL and pgvector setup — Completed
+
+**Target database environment:**
+- PostgreSQL version: 18.6
+- PostgreSQL 19: Left untouched.
+- pgvector version: 0.8.7
+
+**Build environment:**
+- Visual Studio Community 2026.
+- MSVC C++ Build Tools.
+- Windows 11 SDK.
+- Developer PowerShell configured for x64.
+
+**pgvector installation process:**
+1. Downloaded the official pgvector v0.8.7 source from GitHub.
+2. Built it using `nmake /F Makefile.win`.
+3. Installed it using `nmake /F Makefile.win install` in Administrator PowerShell.
+4. Installed the extension files into PostgreSQL 18.
+
+**Verification completed:**
+- PostgreSQL recognizes the `vector` extension.
+- pgvector enabled in the North Electronics Store project database.
+- Vector literal test successful.
+- Cosine distance operator (`<=>`) test successful.
+
+### 3. Knowledge base database table — Completed
+
+Created the `knowledge_base` table in the North Electronics Store database.
+
+
+Verified the table columns using `information_schema.columns`.
+
+### 4. Embedding model selection and implementation — Completed
+
+**Selected model:**
+
+`sentence-transformers/all-MiniLM-L6-v2`
+
+**Model details:**
+- Provider/library: Sentence Transformers.
+- Runs locally on the backend machine.
+- Free and open-source.
+- Output dimensions: 384.
+- Compatible with the PostgreSQL `VECTOR(384)` column.
+- Used for both document embeddings and customer-question embeddings.
+
+**Python package:**
+- `sentence-transformers` installed in the backend virtual environment.
+- Installed version: 6.3.0.
+- Model downloaded and loaded successfully.
+- Generated embedding dimensions verified: 384.
+
+**Implementation:**
+
+Created `backend/rag/embeddings.py`.
+
+Implemented `generate_embedding(text)` to convert text into a 384-dimensional embedding and return it as a Python list.
+
+**Testing completed:**
+- Model loading test passed.
+- Embedding generation test passed.
+- Output type verified as a Python list.
+- Embedding dimensions verified as exactly 384.
+
+### 5. PostgreSQL Python connection — Completed
+
+Created `backend/database.py` to connect the Python backend to PostgreSQL.
+
+**Configuration:**
+- Database connection settings stored in the root `.env` file.
+- Environment variables loaded using `python-dotenv`.
+- PostgreSQL connection implemented using Psycopg.
+- Psycopg and psycopg-binary version 3.3.9 installed.
+
+**Verification completed:**
+- Python successfully connected to the `north_electronics_store` database.
+- `.env` is correctly ignored by Git.
+
+### 6. Vector storage and document ingestion — Completed
+
+Created the `knowledge_base` table with pgvector support.
+
+Implemented `store_chunks()` in `backend/rag/vector_store.py`.
+
+**Ingestion process:**
+1. Load the five knowledge-base documents.
+2. Split documents into 11 chunks.
+3. Generate a 384-dimensional embedding for every chunk.
+4. Insert chunk content, source filename, chunk index, and embedding into PostgreSQL.
+
+**Verification completed:**
+- All 11 chunks successfully inserted.
+- Database records verified using SQL.
+- All stored embeddings verified to have 384 dimensions.
+
+### 7. Semantic search and retrieval — Completed
+
+Implemented `search_similar_chunks()` in `backend/rag/vector_store.py`.
+
+**How semantic search works:**
+1. Receive a customer's question.
+2. Generate an embedding for the question using the same Sentence Transformer model.
+3. Compare the question embedding with stored document embeddings.
+4. Use pgvector's cosine distance operator (`<=>`) to find the closest matches.
+5. Return the three most relevant chunks, including their content, source, chunk index, and distance.
+
+**Testing completed:**
+
+Created and successfully ran `backend/test_search.py`.
+
+Test question:
+
+"Can I return my headphones after 5 days?"
+
+**Search results:**
+- First result: `return_policy.md`
+- Second result: `store_faq.md`
+- Third result: `store_faq.md`
+
+The search successfully retrieved the relevant return policy, including the rule that products can be returned within 7 days of delivery, provided they are in their original condition.
+
+**Result:**
+The complete RAG retrieval pipeline is implemented and tested. The backend can find relevant store policy and FAQ information from PostgreSQL using semantic search.
+
+### Stage 5 final result
+
+The backend can load store documents, split them into chunks, generate embeddings, store them in PostgreSQL using pgvector, and retrieve relevant information for customer questions.
+
+<badge>Stage 5 completed</badge>
+
+## Next step
+
+**Stage 6 — Build the LangGraph agent flow**
+
+Connect the RAG retrieval system to the Groq-powered LangGraph agent.
+
+We will implement the agent steps for:
+- Understanding the customer's question.
+- Looking up order details in PostgreSQL when required.
+- Searching policies and FAQs using the completed RAG system.
+- Asking for missing information.
+- Handing off requests that require human support.
+- Generating grounded answers without inventing facts.
+
+We will check Groq model tool-calling support and current free-plan limits before selecting the exact model.
+
+We will continue step by step, explaining each concept before writing code.
+
+
+.
+
+#### 5. Next tasks
+
+1. Allow `sentence-transformers` installation to finish.
+2. Load `sentence-transformers/all-MiniLM-L6-v2`.
+3. Verify that the generated embedding contains exactly 384 dimensions.
+4. Implement and test `backend/rag/embeddings.py`.
+5. Connect the embedding pipeline to the PostgreSQL `knowledge_base` table.
+6. Generate embeddings for all 11 chunks.
+7. Store the chunks and embeddings in PostgreSQL.
+8. Implement vector similarity retrieval.
+9. Connect retrieval results to the Groq-powered agent.
+
+**Current checkpoint:** pgvector is installed and working, the knowledge-base table exists, and the embedding model has been selected. Embedding generation and database ingestion are still pending.
+
 **Result:** The agent has safe sample data to look up.
 ## Project stages — 10 stages, ending with deployment
 
