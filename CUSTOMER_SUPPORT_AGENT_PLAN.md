@@ -285,6 +285,101 @@ We will continue step by step, explaining each concept before writing code.
 **Current checkpoint:** pgvector is installed and working, the knowledge-base table exists, and the embedding model has been selected. Embedding generation and database ingestion are still pending.
 
 **Result:** The agent has safe sample data to look up.
+
+# Stage 6 — LangGraph Agent
+
+## Status: Working — Core Implementation Completed
+
+Implemented and tested the LangGraph-based Customer Support Agent. The main routing, database lookup, RAG retrieval, and response generation paths are functioning.
+
+### 1. Completed Implementation
+
+- Built the LangGraph agent workflow.
+- Implemented intent-based routing using `route_by_intent()`.
+- Added routing for:
+  - `order_tracking` → `order_lookup`
+  - `return_policy` → `policy_search`
+  - `shipping_policy` → `policy_search`
+  - `human_support` → `human_handoff`
+  - Other intents → `policy_search`
+- Integrated order lookup with the database.
+- Integrated RAG-based policy retrieval using PostgreSQL and pgvector.
+- Integrated embedding generation using Sentence Transformers.
+- Connected retrieval and response generation within the agent workflow.
+
+### 2. Completed Testing
+
+Tested the following customer queries:
+
+| Test case | Result |
+|---|---|
+| Order tracking | Passed — DB lookup and response work |
+| Return policy | Passed — Correct 7-day and 48-hour rules |
+| Shipping policy | Passed — Does not invent missing delivery timelines |
+| Damaged product | Passed — Routes to human support |
+| Payment methods | Passed — Does not invent unspecified payment methods |
+
+### 3. RAG Retrieval Testing
+
+Created and executed `test_search.py` to evaluate semantic retrieval.
+
+Tested queries:
+- How long does shipping take?
+- What payment methods do you accept?
+- Can I return my headphones?
+- What is the warranty period?
+- What should I do if my product is damaged?
+
+**Observations:**
+- Embedding generation works.
+- PostgreSQL + pgvector similarity search works.
+- Expected policy documents rank first for all five test queries.
+- Some irrelevant or partially relevant chunks also appear in the results.
+- The search uses cosine distance (`<=>`).
+- Lower cosine distance indicates a better match.
+- The test explicitly uses `limit=5`, overriding the function's default `limit=3`.
+
+### 4. Current Retrieval Implementation
+
+Function: `search_similar_chunks()` in `backend/rag/vector_store.py`
+
+- Converts query embeddings into vector-compatible text.
+- Executes cosine-distance search against the `knowledge_base` table.
+- Orders results by ascending cosine distance.
+- Returns content, source, chunk index, and distance.
+- Uses a configurable `limit` parameter.
+
+### 5. Environment Observation
+
+Encountered an OpenBLAS memory allocation error while running retrieval tests.
+
+- System RAM usage was approximately 93.2%.
+- Limited OpenBLAS and OMP threads to one in PowerShell.
+- The retrieval test subsequently executed successfully.
+- Hugging Face unauthenticated request warning appeared, but model loading succeeded. Authentication is optional for the current use case.
+
+---
+
+## Remaining Work — Stage 6
+
+These are pending validation and improvements, not blockers for the completed core implementation.
+
+1. Test missing order information.
+2. Test unclear or ambiguous customer questions.
+3. Test follow-up conversation context.
+4. Verify request ID and order status handling.
+5. Evaluate retrieval precision and irrelevant chunk retrieval.
+6. Investigate and introduce a similarity threshold based on actual evaluation results, if needed.
+7. Evaluate whether source-based filtering would improve retrieval.
+
+### Future Optimization (Not Required to Move Forward)
+
+- Experiment with Top-K values.
+- Evaluate similarity thresholds using actual retrieval results.
+- Improve retrieval precision without unnecessarily restricting document sources.
+- Revisit chunk size and overlap if evaluation indicates a problem.
+
+**Current Verdict:** Stage 6 core implementation is working. Main agent routing, database integration, semantic retrieval, and response generation have been tested successfully. Remaining tasks focus on edge-case validation and retrieval optimization.
 ## Project stages — 10 stages, ending with deployment
 
 ### Stage 1 — Decide what the demo should do — complete
@@ -317,7 +412,8 @@ Add steps for understanding the question, looking up an order, searching policie
 
 **Result:** The agent follows a clear path and gives answers based on the available data.
 
-### Stage 7 — Finish the website experience
+### Stage 7 — Finish the website experience and frontend work
+
 Show the conversation, request ID, answer, and status. Add clear loading and error messages.
 
 **Result:** A customer can use the main support flows through the website.
