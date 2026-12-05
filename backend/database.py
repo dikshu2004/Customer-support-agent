@@ -21,7 +21,7 @@ def _is_pooled_url(url: str) -> bool:
 
 
 def _build_url_kwargs(url: str) -> dict:
-    kwargs: dict = {}
+    kwargs: dict = {"connect_timeout": 10}
     parsed = urlparse(url)
     query = parse_qs(parsed.query)
 
@@ -82,6 +82,7 @@ def init_pool() -> None:
         min_size=1,
         max_size=5,
         max_idle=240.0,
+        timeout=15.0,
         check=ConnectionPool.check_connection,
         open=False,
     )

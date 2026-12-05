@@ -7,6 +7,21 @@ from database import get_connection, get_direct_connection
 
 
 def init_support_tables() -> None:
+    # Check via pooled runtime connection first so Cloud Run autoscaling containers
+    # avoid unnecessary DDL locks when tables already exist.
+    with get_connection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    to_regclass('public.support_conversations'),
+                    to_regclass('public.support_messages');
+                """
+            )
+            conv_tbl, msg_tbl = cur.fetchone()
+            if conv_tbl is not None and msg_tbl is not None:
+                return
+
     with get_direct_connection() as conn:
         with conn.cursor() as cur:
             cur.execute(

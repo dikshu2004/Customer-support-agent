@@ -1,5 +1,8 @@
+import logging
 import re
 from typing import Optional
+
+from groq import APIConnectionError, APIError, APITimeoutError, RateLimitError
 from psycopg.rows import dict_row
 
 from agent.llm import llm
@@ -7,6 +10,8 @@ from agent.state import AgentState
 from database import get_connection
 from rag.embeddings import generate_embedding
 from rag.vector_store import search_similar_chunks
+
+logger = logging.getLogger(__name__)
 
 ORDER_PATTERN = re.compile(r"\b(NES-\d+)\b", re.IGNORECASE)
 EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
@@ -191,10 +196,63 @@ def generate_policy_response(state: AgentState):
     {message}
     """
 
-    response = llm.invoke(prompt)
+    try:
+        response = llm.invoke(prompt)
+        reply_text = str(getattr(response, "content", "") or "").strip()
+    except RateLimitError:
+        logger.warning(
+            "Groq API rate limit reached for request_id=%s",
+            state.get("request_id"),
+        )
+        return {
+            "reply": (
+                "Our support assistant is handling high traffic right now. "
+                "Please try again in a moment, or reach out to our human support team with your request ID."
+            ),
+            "status": "human_support",
+            "sources": [],
+        }
+    except (APITimeoutError, APIConnectionError) as exc:
+        logger.warning(
+            "Groq API connectivity/timeout error (%s) for request_id=%s",
+            type(exc).__name__,
+            state.get("request_id"),
+        )
+        return {
+            "reply": (
+                "Our support assistant timed out while preparing your answer. "
+                "Please try again shortly, or contact our human support team with your request ID."
+            ),
+            "status": "human_support",
+            "sources": [],
+        }
+    except (APIError, Exception) as exc:
+        logger.error(
+            "Groq API error (%s) for request_id=%s",
+            type(exc).__name__,
+            state.get("request_id"),
+        )
+        return {
+            "reply": (
+                "Our AI assistant is temporarily unavailable. "
+                "Please contact our human support team with your request ID for assistance."
+            ),
+            "status": "human_support",
+            "sources": [],
+        }
+
+    if not reply_text:
+        return {
+            "reply": (
+                "I could not generate a complete answer right now. "
+                "Please contact our human support team with your request ID for assistance."
+            ),
+            "status": "human_support",
+            "sources": [],
+        }
 
     return {
-        "reply": response.content,
+        "reply": reply_text,
         "status": "answered",
         "sources": sources,
     }

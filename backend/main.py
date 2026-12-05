@@ -17,22 +17,33 @@ from session_store import (
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    init_support_tables()
     init_pool()
+    init_support_tables()
     try:
         yield
     finally:
         close_pool()
 
 
+def _get_allowed_origins() -> list[str]:
+    origins = [
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ]
+    raw_env = ",".join(
+        filter(None, [os.getenv("ALLOWED_ORIGINS", ""), os.getenv("FRONTEND_URL", "")])
+    )
+    for item in raw_env.split(","):
+        cleaned = item.strip().rstrip("/")
+        if cleaned and cleaned not in origins:
+            origins.append(cleaned)
+    return origins
+
+
 app = FastAPI(title="North Electronics Support API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        os.getenv("FRONTEND_URL", ""),
-    ],
+    allow_origins=_get_allowed_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
