@@ -1,11 +1,12 @@
 from database import get_connection
 
 try:
-    connection = get_connection()
-
+    with get_connection() as connection:
+        with connection.cursor() as cur:
+            cur.execute("SELECT version();")
+            version = cur.fetchone()[0]
     print("Database connection successful!")
-
-    connection.close()
+    print("PostgreSQL:", version)
 
 except Exception as error:
     print("Database connection failed!")
